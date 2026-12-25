@@ -74,7 +74,7 @@ canvas{display:block;width:100%!important;height:100%!important;touch-action:non
 <div class="b"><button id="ok" type="button">I agree</button></div></dialog>
 <dialog id="cfg"><form method="dialog"><h2>Your Gemini</h2><p id="state">No personal key in use</p>
 <label for="key">API key (kept in memory only)</label><input id="key" type="password" autocomplete="off" spellcheck="false">
-<label for="model">Model</label><input id="model" value="gemini-2.5-flash">
+<label for="model">Model</label><input id="model" value="gemini-3.5-flash-lite">
 <p id="terms">Follow Google’s <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a> (18+, not for use by children). The author is not liable for any use of your key, charges, data sent or AI results. Your key stays in memory only and is erased when this page closes.</p>
 <label><input id="agree" type="checkbox"> I am 18 or older and agree</label>
 <div class="b"><button value="clear" formnovalidate>Erase key</button><button value="save" id="use" disabled>Use for this session</button></div></form></dialog>
@@ -813,7 +813,7 @@ const SAFETY_SETTINGS=[
 ];
 async function askGeminiDirect(wish){
  if(UNSAFE_CLIENT.test(wish))return {refused:true,message:REFUSED_MSG};
- const model=q("model").value.trim()||"gemini-2.5-flash";
+ const model=q("model").value.trim()||"gemini-3.5-flash-lite";
  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:AbortSignal.timeout(45000),
   headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
   body:JSON.stringify({systemInstruction:{parts:[{text:BRIEF}]},contents:[{role:"user",parts:[{text:wish}]}],safetySettings:SAFETY_SETTINGS,generationConfig:{responseMimeType:"application/json",temperature:.8}})});
