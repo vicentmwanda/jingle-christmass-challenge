@@ -21,6 +21,11 @@ function getLimit(env) {
   return Number.isFinite(n) && n > 0 ? n : 5;
 }
 
+function getMaxParts(env) {
+  const n = Number.parseInt(env.MAX_PARTS || "80", 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(200, n) : 80;
+}
+
 async function hmacHex(secret, message) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -121,6 +126,7 @@ async function handleWish(request, env) {
 
   const secret = env.QUOTA_SECRET || env.GEMINI_API_KEY;
   const limit = getLimit(env);
+  const maxParts = getMaxParts(env);
   const used = await getUsedCount(request, env, secret);
   const remaining = Math.max(0, limit - used);
 
@@ -175,7 +181,7 @@ async function handleWish(request, env) {
         "x-goog-api-key": env.GEMINI_API_KEY,
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: BRIEF }] },
+        systemInstruction: { parts: [{ text: `${BRIEF}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
         contents: [{ role: "user", parts: [{ text: wish }] }],
         safetySettings: SAFETY_SETTINGS,
         generationConfig,
@@ -242,7 +248,7 @@ async function handleWish(request, env) {
   }
 
   // Layer 3: Validate schema & censor output text
-  const toy = validateToy(parsed);
+  const toy = validateToy(parsed, maxParts);
   if (toy.refused || isUnsafe(toy.name) || isUnsafe(toy.reason)) {
     return json({ refused: true, message: REFUSED_MSG, remaining }, 200);
   }
@@ -251,7 +257,7 @@ async function handleWish(request, env) {
   const nextUsed = used + 1;
   const cookie = await saveUsedCount(request, env, secret, nextUsed);
   return json(
-    { ...toy, remaining: Math.max(0, limit - nextUsed), limit },
+    { ...toy, remaining: Math.max(0, limit - nextUsed), limit, maxParts },
     200,
     { "Set-Cookie": cookie }
   );
@@ -260,8 +266,9 @@ async function handleWish(request, env) {
 async function handleQuota(request, env) {
   const secret = env.QUOTA_SECRET || env.GEMINI_API_KEY || "dev-fallback";
   const limit = getLimit(env);
+  const maxParts = getMaxParts(env);
   const used = await getUsedCount(request, env, secret);
-  return json({ limit, used, remaining: Math.max(0, limit - used) });
+  return json({ limit, used, remaining: Math.max(0, limit - used), maxParts });
 }
 
 export default {

@@ -164,12 +164,13 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const clamp = (v, d, lo = -4, hi = 4) =>
   Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
 
-export function validateToy(raw) {
+export function validateToy(raw, maxParts = 80) {
   if (!raw || typeof raw !== "object" || raw.refused) return { refused: true };
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) return { refused: true };
 
+  const cap = Number.isFinite(+maxParts) ? Math.min(200, Math.max(1, Math.round(+maxParts))) : 80;
   const parts = [];
-  for (const p of raw.parts.slice(0, 80)) {
+  for (const p of raw.parts.slice(0, cap)) {
     if (!p || typeof p !== "object" || !SHAPES.has(p.shape)) continue;
     const mat = MATERIAL_IDS.has(p.mat) ? p.mat : "plastic";
     const color =

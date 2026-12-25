@@ -822,7 +822,7 @@ function buildGeo(p){
 }
 function build(parts){
   const g=new THREE.Group();
-  for(const p of (parts||[]).slice(0,80)){try{
+  for(const p of (parts||[]).slice(0,maxParts)){try{
     const geo=buildGeo(p);if(!geo)continue;
     const matId=p.mat||(num(p.metal,0,0,1)>.6?"gold":num(p.rough,.5,0,1)>.85?"plush":"plastic");
     const isCloth=p.shape==="cloth",pinMode=isCloth?(p.pin==="left"||p.pin==="none"?p.pin:"top"):"";
@@ -846,7 +846,7 @@ function build(parts){
 
 
 const q=id=>document.getElementById(id);
-let apiKey="",freeLeft=5,freeLimit=5;
+let apiKey="",freeLeft=5,freeLimit=5,maxParts=80;
 const REFUSED_MSG="Oops, I didn't get that, try again.";
 try{localStorage.removeItem("jingle-gemini")}catch(e){} // wipes any key an earlier version saved
 const wipeKey=()=>{apiKey="";const el=q("key");if(el)el.value=""};
@@ -855,7 +855,7 @@ q("key").oninput=q("agree").onchange=sync;
 q("gear").onclick=()=>{q("key").value="";q("agree").checked=false;sync();q("cfg").returnValue="";q("cfg").showModal()};
 q("cfg").onclose=()=>{const v=q("cfg").returnValue;if(v==="save"&&q("agree").checked)apiKey=q("key").value.trim();if(v==="clear")apiKey="";q("key").value="";sync()};
 addEventListener("pagehide",wipeKey);addEventListener("beforeunload",wipeKey);
-fetch("/api/quota",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d){if(Number.isFinite(d.limit))freeLimit=d.limit;if(Number.isFinite(d.remaining))freeLeft=d.remaining;sync()}}).catch(()=>{});
+fetch("/api/quota",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d){if(Number.isFinite(d.limit))freeLimit=d.limit;if(Number.isFinite(d.maxParts))maxParts=d.maxParts;if(Number.isFinite(d.remaining))freeLeft=d.remaining;sync()}}).catch(()=>{});
 // first visit only: remembers the acceptance, nothing else
 let seen=false;try{seen=localStorage.getItem("jingle-ok")==="1"}catch(e){}
 q("warn").oncancel=e=>e.preventDefault();
@@ -942,6 +942,7 @@ async function askWorker(wish){
  console.log(`Worker /api/wish took ${((performance.now()-t0)/1000).toFixed(2)}s [status ${res.status}]`);
  const d=await res.json().catch(()=>({}));
  if(Number.isFinite(d.limit))freeLimit=d.limit;
+ if(Number.isFinite(d.maxParts))maxParts=d.maxParts;
  if(Number.isFinite(d.remaining)){freeLeft=d.remaining;sync()}
  if(d.busy)return {busy:true,error:d.error||"Gemini error (429)"};
  if(res.status===429||d.limitReached)return {limitReached:true,message:d.message||`You've used your ${freeLimit} free wishes! Add your own Gemini key in the gear settings.`};
