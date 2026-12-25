@@ -15,7 +15,7 @@ FREE_WISH_LIMIT = "5"
 QUOTA_VERSION = "2"
 # Set MAX_PARTS in Cloudflare Dashboard → Settings → Variables and Secrets (defaults to 80, range 1..200).
 # Leaving it commented prevents deploys from overwriting your Dashboard value.
-MAX_PARTS = "25"
+MAX_PARTS = "50"
 
 # Optional free-tier KV namespace for stronger daily IP-hash quota enforcement.
 # Create with: npx wrangler kv namespace create WISH_KV

@@ -1,9 +1,11 @@
 import { isUnsafe } from "./censor.js";
-import { BRIEF, SAFETY_SETTINGS, THINKING_LEVEL, validateToy } from "./prompt.js";
+import { BRIEF, SAFETY_SETTINGS, THINKING_LEVEL, exampleFor, validateToy } from "./prompt.js";
 
 const COOKIE_NAME = "jingle_q";
 const REFUSED_MSG = "Oops, I didn't get that, try again.";
 const enc = new TextEncoder();
+const toyCache = new Map();
+const normWish = (w) => String(w || "").toLowerCase().trim().replace(/\s+/g, " ");
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -159,7 +161,21 @@ async function handleWish(request, env) {
     );
   }
 
-  const model = env.GEMINI_MODEL || "gemini-helium";
+  const retry = body?.retry === true;
+  const cacheKey = `toy:${maxParts}:${normWish(wish)}`;
+  if (!retry) {
+    let cached = toyCache.get(cacheKey);
+    if (!cached && env.WISH_KV) {
+      const raw = await env.WISH_KV.get(cacheKey);
+      if (raw) { try { cached = JSON.parse(raw); toyCache.set(cacheKey, cached); } catch {} }
+    }
+    if (cached) {
+      console.log(`Cache hit for "${wish}"`);
+      return json({ ...cached, cached: true, remaining, limit, maxParts }, 200);
+    }
+  }
+
+  const model = retry ? "gemini-helium" : (env.GEMINI_MODEL || "gemini-helium");
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const allowedLevels = new Set(["minimal", "low", "medium", "high"]);
   const level = allowedLevels.has(body?.thinkingLevel) ? body.thinkingLevel : THINKING_LEVEL;
@@ -181,7 +197,7 @@ async function handleWish(request, env) {
         "x-goog-api-key": env.GEMINI_API_KEY,
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: `${BRIEF}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
+        systemInstruction: { parts: [{ text: `${BRIEF}${exampleFor(wish)}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
         contents: [{ role: "user", parts: [{ text: wish }] }],
         safetySettings: SAFETY_SETTINGS,
         generationConfig,
@@ -251,6 +267,13 @@ async function handleWish(request, env) {
   const toy = validateToy(parsed, maxParts);
   if (toy.refused || isUnsafe(toy.name) || isUnsafe(toy.reason)) {
     return json({ refused: true, message: REFUSED_MSG, remaining }, 200);
+  }
+
+  // Save good result for instant repeat wishes (memory + optional KV)
+  toyCache.set(cacheKey, toy);
+  if (toyCache.size > 150) toyCache.delete(toyCache.keys().next().value);
+  if (env.WISH_KV) {
+    await env.WISH_KV.put(cacheKey, JSON.stringify(toy), { expirationTtl: 604800 });
   }
 
   // Only valid toy generations consume a free try
