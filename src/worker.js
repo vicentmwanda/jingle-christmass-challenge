@@ -157,10 +157,12 @@ async function handleWish(request, env) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   let apiRes;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new Error("Request timed out after 120s")), 120000);
   try {
     apiRes = await fetch(endpoint, {
       method: "POST",
-      signal: AbortSignal.timeout(120000),
+      signal: ac.signal,
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": env.GEMINI_API_KEY,
@@ -174,8 +176,15 @@ async function handleWish(request, env) {
         },
       }),
     });
-  } catch {
-    return json({ error: "The elves timed out. Please try again.", remaining }, 504);
+  } catch (err) {
+    const detail = `${err?.name || "Error"}: ${err?.message || String(err)}`.slice(0, 180);
+    console.error("Gemini fetch failed:", detail, "model:", model);
+    return json(
+      { error: `The elves couldn't reach Gemini (${detail}).`, remaining },
+      504
+    );
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!apiRes.ok) {
