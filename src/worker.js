@@ -1,5 +1,5 @@
 import { isUnsafe } from "./censor.js";
-import { BRIEF, SAFETY_SETTINGS, validateToy } from "./prompt.js";
+import { BRIEF, SAFETY_SETTINGS, THINKING_LEVEL, validateToy } from "./prompt.js";
 
 const COOKIE_NAME = "jingle_q";
 const REFUSED_MSG = "Oops, I didn't get that, try again.";
@@ -155,10 +155,15 @@ async function handleWish(request, env) {
 
   const model = env.GEMINI_MODEL || "gemini-helium";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const generationConfig = {
+    responseMimeType: "application/json",
+    ...(model === "gemini-helium" ? { thinkingConfig: { thinkingLevel: THINKING_LEVEL } } : {}),
+  };
 
   let apiRes;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(new Error("Request timed out after 120s")), 120000);
+  const t0 = Date.now();
   try {
     apiRes = await fetch(endpoint, {
       method: "POST",
@@ -171,14 +176,13 @@ async function handleWish(request, env) {
         systemInstruction: { parts: [{ text: BRIEF }] },
         contents: [{ role: "user", parts: [{ text: wish }] }],
         safetySettings: SAFETY_SETTINGS,
-        generationConfig: {
-          responseMimeType: "application/json",
-        },
+        generationConfig,
       }),
     });
   } catch (err) {
+    const secs = ((Date.now() - t0) / 1000).toFixed(2);
     const detail = `${err?.name || "Error"}: ${err?.message || String(err)}`.slice(0, 180);
-    console.error("Gemini fetch failed:", detail, "model:", model);
+    console.error(`Gemini request failed in ${secs}s (${model}):`, detail);
     return json(
       { error: `The elves couldn't reach Gemini (${detail}).`, remaining },
       504
@@ -186,6 +190,7 @@ async function handleWish(request, env) {
   } finally {
     clearTimeout(timer);
   }
+  console.log(`Gemini request (${model}) took ${((Date.now() - t0) / 1000).toFixed(2)}s [status ${apiRes.status}]`);
 
   if (!apiRes.ok) {
     let detail = "";
