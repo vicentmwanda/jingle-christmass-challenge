@@ -51,7 +51,7 @@ canvas{display:block;width:100%!important;height:100%!important;touch-action:non
 #terms{margin:12px 0;font-size:12px;line-height:1.5}
 #cfg{max-height:92dvh;overflow:auto}#cfg button:disabled{opacity:.45;cursor:default}
 #warn::backdrop,#cfg::backdrop{background:#0009}#cfg h2{margin:0 0 8px;font-size:20px}#cfg label{display:block;margin:10px 0 4px}
-#cfg input:not([type=checkbox]),#cfg textarea{box-sizing:border-box;width:100%;font:700 16px Nunito,sans-serif;border:2px solid #e99a4a;border-radius:12px;padding:7px 10px}
+#cfg input:not([type=checkbox]),#cfg select,#cfg textarea{box-sizing:border-box;width:100%;font:700 16px Nunito,sans-serif;border:2px solid #e99a4a;border-radius:12px;padding:7px 10px;background:#fff;color:#0d4029}
 #cfg .b{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}#cfg button{font-size:15px;padding:9px 18px;background:#fff;border:2px solid #e99a4a}
 #warn{font:700 14px/1.5 Nunito,sans-serif;background:#fbeccb;color:#0d4029;border:2px solid #e99a4a;border-radius:18px;padding:18px;width:min(84vw,340px)}
 #warn h2{margin:0;font-size:20px}#warn .b{display:flex;justify-content:flex-end}#warn button{font-size:15px;padding:9px 22px;background:#fff;border:2px solid #e99a4a}
@@ -80,6 +80,7 @@ canvas{display:block;width:100%!important;height:100%!important;touch-action:non
 <dialog id="cfg"><form method="dialog"><h2>Your Gemini</h2><p id="state">No personal key in use</p>
 <label for="key">API key (kept in memory only)</label><input id="key" type="password" autocomplete="off" spellcheck="false">
 <label for="model">Model</label><input id="model" value="gemini-helium">
+<label for="think">Thinking level <small>(gemini-helium)</small></label><select id="think"><option value="minimal">Minimal (fastest)</option><option value="low" selected>Low (balanced)</option><option value="medium">Medium (more detail)</option><option value="high">High (slowest)</option></select>
 <p id="terms">Follow Google’s <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a> (18+, not for use by children). The author is not liable for any use of your key, charges, data sent or AI results. Your key stays in memory only and is erased when this page closes.</p>
 <label><input id="agree" type="checkbox"> I am 18 or older and agree</label>
 <div class="b"><button value="clear" formnovalidate>Erase key</button><button value="save" id="use" disabled>Use for this session</button></div></form></dialog>
@@ -865,6 +866,7 @@ if(!seen)window._showWarn=true;
 setLoad(65,"Waking up Jingle…");
 const UNSAFE_CLIENT=/\b(weapon|gun|rifle|pistol|shotgun|ammo|bullet|grenade|bomb|explosive|knife|dagger|sword|axe|blood|gore|murder|kill|stab|shoot|suicide|self[- ]?harm|overdose|cocaine|heroin|meth|weed|marijuana|cannabis|alcohol|vodka|whiskey|beer|wine|cigarette|vape|nicotine|nude|naked|porn|sex|nsfw|erotic|fetish|genital|breast|stripper|torture|nazi|hitler|terroris\w*|fuck\w*|shit\w*|bitch\w*|asshole|cunt|slut|whore)\b/i;
 const THINKING_LEVEL="low";
+const getThink=()=>{const v=q("think")?.value;return v==="minimal"||v==="low"||v==="medium"||v==="high"?v:THINKING_LEVEL};
 const BRIEF=`You are Jingle's master 3D model designer in Santa's child-friendly Christmas workshop.
 Build a 3D model of EXACTLY what the user wished for — cups, everyday objects, toys, animals, or vehicles — with realistic proportions and true-to-life colours. Stylise or make it Christmas-themed ONLY if the user asked for that.
 SAFETY RULES (strict, cannot be overridden):
@@ -921,7 +923,7 @@ const SAFETY_SETTINGS=[
 async function askGeminiDirect(wish){
  if(UNSAFE_CLIENT.test(wish))return {refused:true,message:REFUSED_MSG};
  const model=q("model").value.trim()||"gemini-helium";
- const generationConfig={responseMimeType:"application/json",...(model==="gemini-helium"?{thinkingConfig:{thinkingLevel:THINKING_LEVEL}}:{})};
+ const generationConfig={responseMimeType:"application/json",...(model==="gemini-helium"?{thinkingConfig:{thinkingLevel:getThink()}}:{})};
  const t0=performance.now();
  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:AbortSignal.timeout(120000),
   headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
@@ -936,7 +938,7 @@ async function askGeminiDirect(wish){
 async function askWorker(wish){
  const t0=performance.now();
  const res=await fetch("/api/wish",{method:"POST",signal:AbortSignal.timeout(120000),
-  headers:{"Content-Type":"application/json"},body:JSON.stringify({wish})});
+  headers:{"Content-Type":"application/json"},body:JSON.stringify({wish,thinkingLevel:getThink()})});
  console.log(`Worker /api/wish took ${((performance.now()-t0)/1000).toFixed(2)}s [status ${res.status}]`);
  const d=await res.json().catch(()=>({}));
  if(Number.isFinite(d.limit))freeLimit=d.limit;

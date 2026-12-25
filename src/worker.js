@@ -155,9 +155,11 @@ async function handleWish(request, env) {
 
   const model = env.GEMINI_MODEL || "gemini-helium";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const allowedLevels = new Set(["minimal", "low", "medium", "high"]);
+  const level = allowedLevels.has(body?.thinkingLevel) ? body.thinkingLevel : THINKING_LEVEL;
   const generationConfig = {
     responseMimeType: "application/json",
-    ...(model === "gemini-helium" ? { thinkingConfig: { thinkingLevel: THINKING_LEVEL } } : {}),
+    ...(model === "gemini-helium" ? { thinkingConfig: { thinkingLevel: level } } : {}),
   };
 
   let apiRes;
