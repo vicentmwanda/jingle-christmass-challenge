@@ -968,8 +968,40 @@ async function reveal(w){
  const n=keys.findIndex(k=>k.test(w)),data=demos[n<0?[...w].length%demos.length:n];
  const req=(apiKey?askGeminiDirect(w):askWorker(w)).catch(e=>({error:e.message}));
  panel("The elves are making your gift…");say("Ooh, lovely! Watch the golden box!");mood="watch";
- await tween(1.1,k=>wishBox.rotation.z=Math.sin(k*38)*.05*(1-k));wishBox.rotation.z=0;
- const made=await req;
+ const baseGlow=glow.intensity,waitLines=[
+  "The elves are carving carefully…",
+  "Polishing the shiny bits…",
+  "Adding a pinch of holiday magic…",
+  "Checking every little detail…",
+  "Mixing the workshop paints…",
+  "Almost wrapped and ready!"
+ ];
+ let waiting=true,wIdx=0,wDone=false;
+ req.finally(()=>{wDone=true});
+ const boxLoop=(async()=>{
+  while(waiting&&!wDone){
+   const fx=Math.floor(Math.random()*3);
+   if(!REDUCED_MOTION){
+    if(fx===0)puffBoxFx(wishBox.position,18,["#ffe885","#ffd048","#fff4c9","#ffba33"]);
+    else if(fx===1)puffBoxFx(wishBox.position,22,["#ff6b81","#64dfdf","#ffd166","#a8e6cf","#fff3b0"]);
+    await tween(.95,k=>{
+     if(!waiting)return;
+     wishBox.rotation.z=Math.sin(k*36)*.055*(1-k);
+     wishBox.rotation.x=Math.sin(k*18)*.022*(1-k);
+     if(fx===2){wishBox.position.y=Math.sin(k*Math.PI)*.16;glow.intensity=baseGlow+Math.sin(k*Math.PI)*28}
+     else glow.intensity=baseGlow+Math.sin(k*Math.PI)*14;
+    });
+    wishBox.rotation.set(0,0,0);wishBox.position.y=0;glow.intensity=baseGlow;
+   }
+   if(wDone)break;
+   if(wIdx>0&&wIdx%2===0)say(waitLines[(wIdx/2-1)%waitLines.length]);
+   wIdx++;
+   const pause=1.4+Math.random()*1.2;
+   await new Promise(r=>{const id=setTimeout(r,pause*1000);req.finally(()=>{clearTimeout(id);r()})});
+  }
+ })();
+ const made=await req;waiting=false;await boxLoop;
+ wishBox.rotation.set(0,0,0);wishBox.position.y=0;glow.intensity=baseGlow;
  if(made?.refused){mood="";pose(0,0);ask(made.message||REFUSED_MSG);return}
  if(made?.limitReached){mood="";pose(0,0);ask(made.message);q("gear").click();return}
  if(made?.busy){console.error("Wish error:",made.error);mood="";pose(0,0);ask("The workshop is super busy right now! Try again soon, or add your own key in the gear menu.");return}
@@ -1048,6 +1080,48 @@ function updateTrail(t,dt,near){
  tGeo.attributes.aAlpha.needsUpdate=true;
  tGeo.attributes.aColor.needsUpdate=true;
 }
+// Waiting sparkle puffs above the wish box (reuses the golden 4-point star shader tMat)
+const BFX_N=80,bPos=new Float32Array(BFX_N*3),bSize=new Float32Array(BFX_N),bAlpha=new Float32Array(BFX_N),bCol=new Float32Array(BFX_N*3);
+const bGeo=new THREE.BufferGeometry();
+bGeo.setAttribute("position",new THREE.BufferAttribute(bPos,3));
+bGeo.setAttribute("aSize",new THREE.BufferAttribute(bSize,1));
+bGeo.setAttribute("aAlpha",new THREE.BufferAttribute(bAlpha,1));
+bGeo.setAttribute("aColor",new THREE.BufferAttribute(bCol,3));
+const bPoints=new THREE.Points(bGeo,tMat);bPoints.frustumCulled=false;bPoints.renderOrder=1;scene.add(bPoints);
+const bData=Array.from({length:BFX_N},()=>({life:0,max:1,vx:0,vy:0,vz:0,size:0,ph:0}));
+let bIdx=0;
+function puffBoxFx(origin,count,palette){
+ for(let i=0;i<count;i++){
+  const p=bData[bIdx],i3=bIdx*3,c=new THREE.Color(palette[i%palette.length]);
+  const ang=Math.random()*6.283,spd=.45+Math.random()*1.25;
+  p.max=1.1+Math.random()*.9;p.life=p.max;p.ph=Math.random()*6.283;p.size=.28+Math.random()*.32;
+  bPos[i3]=origin.x+(Math.random()-.5)*1.4;
+  bPos[i3+1]=BH*.72+(Math.random()-.5)*.25;
+  bPos[i3+2]=origin.z+(Math.random()-.5)*1.2;
+  p.vx=Math.cos(ang)*spd;p.vy=1.15+Math.random()*1.6;p.vz=Math.sin(ang)*spd;
+  bCol[i3]=c.r;bCol[i3+1]=c.g;bCol[i3+2]=c.b;
+  bIdx=(bIdx+1)%BFX_N;
+ }
+}
+function updateBoxFx(t,dt){
+ let any=false;
+ for(let i=0;i<BFX_N;i++){
+  const p=bData[i],i3=i*3;
+  if(p.life<=0){bAlpha[i]=0;bSize[i]=0;continue}
+  any=true;p.life-=dt;
+  if(p.life<=0){bAlpha[i]=0;bSize[i]=0;continue}
+  p.vy-=dt*.65;p.vx*=Math.exp(-dt*.9);p.vz*=Math.exp(-dt*.9);
+  bPos[i3]+=p.vx*dt;bPos[i3+1]+=p.vy*dt;bPos[i3+2]+=p.vz*dt;
+  const k=p.life/p.max,tw=.7+.3*Math.sin(t*14+p.ph);
+  bAlpha[i]=k*tw*.95;bSize[i]=p.size*(.4+.6*k);
+ }
+ if(any){
+  bGeo.attributes.position.needsUpdate=true;
+  bGeo.attributes.aSize.needsUpdate=true;
+  bGeo.attributes.aAlpha.needsUpdate=true;
+  bGeo.attributes.aColor.needsUpdate=true;
+ }
+}
 const cube=new THREE.CubeCamera(.5,100,envRT);cube.position.copy(topper.position);topper.visible=false;cube.update(renderer,scene);topper.visible=true;
 function drawJingle(){const bg=scene.background;scene.background=null;renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;
  renderer.clearDepth();camera.layers.set(1);renderer.render(scene,camera);camera.layers.set(0);scene.background=bg;renderer.autoClear=true;renderer.shadowMap.autoUpdate=true}
@@ -1107,7 +1181,8 @@ renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.e
  const W=stage.clientWidth,H=stage.clientHeight;talk.style.left=Math.min(ang>0?W-144:W-64,Math.max(ang>0?64:144,x/100*W))+"px";talk.style.top=Math.max(76,y/100*H-26)+"px";
  eyes.forEach((e,i)=>{e.pupil.position.x=Math.sin(t*.8+i)*.04});
  if(gift&&party){gift.rotation.y+=dt*.6;gift.position.y=3.4+Math.sin(t*1.8)*.12}
- updateTrail(t,dt,near);
+ updateBoxFx(t,dt);
+updateTrail(t,dt,near);
  burn(t);confetti(t,dt);const hu=heat.uniforms;hu.asp.value=camera.aspect;if(gift){const gp=gift.position.clone().project(camera);hu.g.value.set(gp.x*.5+.5,gp.y*.5+.5)}hp.set(FX,3,-5.6).project(camera);heat.uniforms.c.value.set(hp.x*.5+.5,hp.y*.5+.5);heat.uniforms.r.value.set(.09/camera.aspect*camera.zoom,.13*camera.zoom);composer.render();drawJingle();
  if(!loaded){loaded=true;setLoad(100,"Ready!");const ld=q("loader");setTimeout(()=>{if(ld){ld.classList.add("done");setTimeout(()=>ld.hidden=true,700)}if(window._showWarn&&!seen){window._showWarn=false;q("warn").showModal()}},250)}});
 </script></body></html>
