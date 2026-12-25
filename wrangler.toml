@@ -8,7 +8,9 @@ binding = "ASSETS"
 
 [vars]
 GEMINI_MODEL = "gemini-helium"
-FREE_WISH_LIMIT = "5"
+# Set FREE_WISH_LIMIT in Cloudflare Dashboard → Settings → Variables and Secrets
+# (defaults to 5 in src/worker.js if unset; leaving it commented prevents deploys from overwriting it).
+# FREE_WISH_LIMIT = "5"
 
 # Optional free-tier KV namespace for stronger daily IP-hash quota enforcement.
 # Create with: npx wrangler kv namespace create WISH_KV

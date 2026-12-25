@@ -127,12 +127,12 @@ async function handleWish(request, env) {
 
   const wish = typeof body?.wish === "string" ? body.wish.trim() : "";
   if (!wish || wish.length > 200) {
-    return json({ refused: true, message: REFUSED_MSG, remaining }, 200);
+    return json({ refused: true, message: REFUSED_MSG, remaining, limit }, 200);
   }
 
   // Layer 1: Censor library check before consuming quota or calling Gemini
   if (isUnsafe(wish)) {
-    return json({ refused: true, message: REFUSED_MSG, remaining }, 200);
+    return json({ refused: true, message: REFUSED_MSG, remaining, limit }, 200);
   }
 
   if (used >= limit) {
@@ -140,7 +140,8 @@ async function handleWish(request, env) {
       {
         limitReached: true,
         remaining: 0,
-        message: "You've used your 5 free wishes! Add your own Gemini key in the gear settings to continue.",
+        limit,
+        message: `You've used your ${limit} free wishes! Add your own Gemini key in the gear settings to continue.`,
       },
       429
     );
@@ -228,7 +229,7 @@ async function handleWish(request, env) {
   const nextUsed = used + 1;
   const cookie = await saveUsedCount(request, env, secret, nextUsed);
   return json(
-    { ...toy, remaining: Math.max(0, limit - nextUsed) },
+    { ...toy, remaining: Math.max(0, limit - nextUsed), limit },
     200,
     { "Set-Cookie": cookie }
   );

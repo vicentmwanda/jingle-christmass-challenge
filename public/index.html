@@ -845,16 +845,16 @@ function build(parts){
 
 
 const q=id=>document.getElementById(id);
-let apiKey="",freeLeft=5;
+let apiKey="",freeLeft=5,freeLimit=5;
 const REFUSED_MSG="Oops, I didn't get that, try again.";
 try{localStorage.removeItem("jingle-gemini")}catch(e){} // wipes any key an earlier version saved
 const wipeKey=()=>{apiKey="";const el=q("key");if(el)el.value=""};
-const sync=()=>{q("use").disabled=!(q("agree").checked&&q("key").value.trim());q("state").textContent=apiKey?"Personal key active (memory only, erased on close)":`Free wishes left: ${freeLeft}/5`};
+const sync=()=>{q("use").disabled=!(q("agree").checked&&q("key").value.trim());q("state").textContent=apiKey?"Personal key active (memory only, erased on close)":`Free wishes left: ${freeLeft}/${freeLimit}`};
 q("key").oninput=q("agree").onchange=sync;
 q("gear").onclick=()=>{q("key").value="";q("agree").checked=false;sync();q("cfg").returnValue="";q("cfg").showModal()};
 q("cfg").onclose=()=>{const v=q("cfg").returnValue;if(v==="save"&&q("agree").checked)apiKey=q("key").value.trim();if(v==="clear")apiKey="";q("key").value="";sync()};
 addEventListener("pagehide",wipeKey);addEventListener("beforeunload",wipeKey);
-fetch("/api/quota",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Number.isFinite(d.remaining)){freeLeft=d.remaining;sync()}}).catch(()=>{});
+fetch("/api/quota",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d){if(Number.isFinite(d.limit))freeLimit=d.limit;if(Number.isFinite(d.remaining))freeLeft=d.remaining;sync()}}).catch(()=>{});
 // first visit only: remembers the acceptance, nothing else
 let seen=false;try{seen=localStorage.getItem("jingle-ok")==="1"}catch(e){}
 q("warn").oncancel=e=>e.preventDefault();
@@ -912,9 +912,10 @@ async function askWorker(wish){
  const res=await fetch("/api/wish",{method:"POST",signal:AbortSignal.timeout(120000),
   headers:{"Content-Type":"application/json"},body:JSON.stringify({wish})});
  const d=await res.json().catch(()=>({}));
+ if(Number.isFinite(d.limit))freeLimit=d.limit;
  if(Number.isFinite(d.remaining)){freeLeft=d.remaining;sync()}
  if(d.busy)return {busy:true,error:d.error||"Gemini error (429)"};
- if(res.status===429||d.limitReached)return {limitReached:true,message:d.message||"You've used your 5 free wishes! Add your own Gemini key in the gear settings."};
+ if(res.status===429||d.limitReached)return {limitReached:true,message:d.message||`You've used your ${freeLimit} free wishes! Add your own Gemini key in the gear settings.`};
  if(d.refused)return {refused:true,message:d.message||REFUSED_MSG};
  if(!res.ok)throw Error(d.error||"Workshop error "+res.status);
  return {name:String(d.name||"Christmas Toy").slice(0,60),reason:String(d.reason||""),model:build(d.parts)};
