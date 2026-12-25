@@ -99,7 +99,7 @@ AVAILABLE MATERIALS (set "mat" to one of these exact IDs; you may optionally set
 ${MAT_LIST}
 
 DESIGN GUIDELINES:
-- Use 15 to 70 well-placed parts when needed so the object looks true to life and recognisable from every angle.
+- Keep "plan" brief (max 6 short bullets), round all numbers to 2 decimals, and prefer "mirrorX": true with 12 to 30 well-crafted parts so generation stays fast while looking true to life.
 - For soft bodies (animals, plushies), combine overlapping spheres and capsules.
 - Pair authentic realistic materials and colours (ceramic mugs, matte rubber tires, chrome rims, glass windshields, cotton/silk/velvet loose cloth, plush fur with felt stitching, wood grain).`;
 
