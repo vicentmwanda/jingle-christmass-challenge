@@ -42,12 +42,13 @@ OUTPUT FORMAT (strict JSON only, no markdown, no code fences):
   "reason": "One warm, short, child-friendly sentence.",
   "parts": [
     {
-      "shape": "box|sphere|cylinder|cone|torus|capsule|lathe|tube",
+      "shape": "box|rounded_box|sphere|dome|cylinder|cone|torus|torus_arc|capsule|lathe|tube|extrude|star|heart|octahedron|icosahedron",
       "args": [numbers],
       "points": [[x,y,z]],
       "pos": [x,y,z],
       "rot": [radians x,y,z],
       "scale": [x,y,z],
+      "mirrorX": false,
       "mat": "material_id",
       "color": "#rrggbb",
       "glow": 0
@@ -56,22 +57,36 @@ OUTPUT FORMAT (strict JSON only, no markdown, no code fences):
 }
 
 SHAPES & ARGS:
-- box: [width, height, depth]
+- box: [width, height, depth] (soft 12% bevel)
+- rounded_box: [width, height, depth, cornerRadius] (explicit corner softness)
 - sphere: [radius]
-- cylinder: [radiusTop, radiusBottom, height]
+- dome: [radius, thetaLength] (hemisphere/cap; thetaLength default 1.57, max 3.14)
+- cylinder: [radiusTop, radiusBottom, height] (set radiusTop=0 for smooth tapered spike/cone)
 - cone: [radius, height]
 - torus: [radius, tubeRadius]
-- capsule: [radius, length]
-- lathe: uses points [[r, y], ...] (at least 2 points)
-- tube: args [radius], uses points [[x, y, z], ...] (at least 2 points)
+- torus_arc: [radius, tubeRadius, arcRadians] (curved handles, arches, ears, collars, halos)
+- capsule: [radius, length] (limbs, bodies, rounded segments)
+- lathe: uses points [[r, y], ...] (at least 2 points; vases, bells, bottles, dress skirts, necks)
+- tube: args [radius], uses points [[x, y, z], ...] (at least 2 points; tails, stems, antlers, ribbons, handles)
+- extrude: args [depth, bevelSize], uses 2D points [[x, y], ...] (at least 3 points; wings, fins, ears, crowns, shields, leaves, silhouettes)
+- star: [outerR, innerR, numPoints, depth] (beveled 3D star; default [0.35, 0.16, 5, 0.1])
+- heart: [size, depth] (smooth beveled 3D heart; default [0.3, 0.1])
+- octahedron: [radius, detail] (sharp faceted crystal/gem; detail 0..2)
+- icosahedron: [radius, detail] (multi-faceted gem/rock; detail 0..2)
+
+SYMMETRY SHORTCUT:
+- Set "mirrorX": true on left/right parts (eyes, ears, wings, arms, legs, horns, wheels, fins) to automatically create the mirrored twin at -x with mirrored Y/Z rotation. This saves space for richer details!
 
 AVAILABLE MATERIALS (set "mat" to one of these exact IDs; you may optionally set "color": "#rrggbb" to tint any material, and "glow": 0..1 for a gentle emissive accent):
 ${MAT_LIST}
 
 DESIGN GUIDELINES:
-- Use 10 to 45 well-placed parts within roughly -1.5..1.5 so the toy feels cohesive and recognizable from all angles.
-- Combine contrasting realistic materials (e.g. plush + felt, gold + crystal, jelly + glow, painted_wood + brass/gold, plastic + rubber).
-- Keep colors cheerful and harmonious.`;
+- Aim for realistic, finely crafted toy proportions and silhouettes — think high-end collectible or handcrafted workshop gift, NOT blocky primitives.
+- Layer primary forms (body/frame), secondary forms (limbs, wings, trim, seams, joints, collars, roofs, wheels), and fine details (eyes with pupils/highlights, buttons, clasps, rivets, spokes, nostrils, scales, window panes, laces).
+- Use 15 to 70 well-placed parts within roughly -1.5..1.5 so the toy feels detailed, sculpted, and recognizable from every angle.
+- Use "extrude", "lathe", "tube", "torus_arc", "dome", and "rounded_box" for organic, tapered, and realistic silhouettes instead of stacking only boxes and spheres.
+- Make sure parts connect cleanly and overlap slightly at joints (no floating disconnected pieces unless intentional like stars/halos).
+- Choose authentic, realistic materials and natural harmonious colors for each part (e.g. matte rubber tires, chrome rims, glass windshield, plush fur with felt stitching, gold trim with crystal accents, wood grain with painted details).`;
 
 export const SAFETY_SETTINGS = [
   { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
@@ -82,13 +97,21 @@ export const SAFETY_SETTINGS = [
 
 const SHAPES = new Set([
   "box",
+  "rounded_box",
   "sphere",
+  "dome",
   "cylinder",
   "cone",
   "torus",
+  "torus_arc",
   "capsule",
   "lathe",
   "tube",
+  "extrude",
+  "star",
+  "heart",
+  "octahedron",
+  "icosahedron",
 ]);
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -100,7 +123,7 @@ export function validateToy(raw) {
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) return { refused: true };
 
   const parts = [];
-  for (const p of raw.parts.slice(0, 50)) {
+  for (const p of raw.parts.slice(0, 80)) {
     if (!p || typeof p !== "object" || !SHAPES.has(p.shape)) continue;
     const mat = MATERIAL_IDS.has(p.mat) ? p.mat : "plastic";
     const color =
@@ -108,7 +131,7 @@ export function validateToy(raw) {
     const out = {
       shape: p.shape,
       args: Array.isArray(p.args)
-        ? p.args.slice(0, 4).map((n) => clamp(n, 0.3, 0, 3))
+        ? p.args.slice(0, 4).map((n) => clamp(n, 0.3, 0, 12))
         : [],
       pos: Array.isArray(p.pos)
         ? [0, 1, 2].map((i) => clamp(p.pos[i], 0, -4, 4))
@@ -123,16 +146,24 @@ export function validateToy(raw) {
     };
     if (color) out.color = color;
     if (p.glow != null) out.glow = clamp(p.glow, 0, 0, 1);
-    if ((p.shape === "lathe" || p.shape === "tube") && Array.isArray(p.points)) {
+    if (p.mirrorX === true) out.mirrorX = true;
+    if (
+      (p.shape === "lathe" || p.shape === "tube" || p.shape === "extrude") &&
+      Array.isArray(p.points)
+    ) {
+      const is3D = p.shape === "tube";
+      const minPts = p.shape === "extrude" ? 3 : 2;
       const pts = p.points
         .slice(0, 40)
-        .filter((q) => Array.isArray(q) && q.length >= (p.shape === "lathe" ? 2 : 3))
+        .filter((q) => Array.isArray(q) && q.length >= (is3D ? 3 : 2))
         .map((q) =>
           p.shape === "lathe"
             ? [clamp(q[0], 0, 0, 3), clamp(q[1], 0, -4, 4)]
-            : [clamp(q[0], 0), clamp(q[1], 0), clamp(q[2], 0)]
+            : p.shape === "extrude"
+              ? [clamp(q[0], 0, -4, 4), clamp(q[1], 0, -4, 4)]
+              : [clamp(q[0], 0), clamp(q[1], 0), clamp(q[2], 0)]
         );
-      if (pts.length < 2) continue;
+      if (pts.length < minPts) continue;
       out.points = pts;
     }
     parts.push(out);
