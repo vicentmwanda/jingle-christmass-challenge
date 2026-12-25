@@ -146,14 +146,14 @@ async function handleWish(request, env) {
     );
   }
 
-  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const model = env.GEMINI_MODEL || "gemini-helium";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   let apiRes;
   try {
     apiRes = await fetch(endpoint, {
       method: "POST",
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(120000),
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": env.GEMINI_API_KEY,
@@ -164,7 +164,6 @@ async function handleWish(request, env) {
         safetySettings: SAFETY_SETTINGS,
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0.8,
         },
       }),
     });
@@ -178,6 +177,12 @@ async function handleWish(request, env) {
       const errJson = await apiRes.json();
       detail = errJson?.error?.message ? `: ${String(errJson.error.message).slice(0, 140)}` : "";
     } catch {}
+    if (apiRes.status === 429) {
+      return json(
+        { busy: true, error: `Gemini error (429)${detail}`, remaining },
+        503
+      );
+    }
     return json(
       { error: `Gemini error (${apiRes.status})${detail}`, remaining },
       502
