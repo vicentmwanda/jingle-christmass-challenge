@@ -44,12 +44,16 @@ function parseCookie(header, name) {
   return null;
 }
 
-async function readCookieCount(request, secret) {
+function getQuotaVersion(env) {
+  return String(env.QUOTA_VERSION || "1").trim() || "1";
+}
+
+async function readCookieCount(request, secret, version) {
   const raw = parseCookie(request.headers.get("Cookie"), COOKIE_NAME);
   if (!raw || !secret) return 0;
   const [valStr, sig] = raw.split(".");
   if (!valStr || !sig) return 0;
-  const expected = await hmacHex(secret, `count:${valStr}`);
+  const expected = await hmacHex(secret, `count:${version}:${valStr}`);
   if (sig.length !== expected.length) return 0;
   let diff = 0;
   for (let i = 0; i < sig.length; i++) {
@@ -60,36 +64,38 @@ async function readCookieCount(request, secret) {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-async function makeQuotaCookie(count, secret, request) {
+async function makeQuotaCookie(count, secret, version, request) {
   const valStr = String(count);
-  const sig = await hmacHex(secret, `count:${valStr}`);
+  const sig = await hmacHex(secret, `count:${version}:${valStr}`);
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
   return `${COOKIE_NAME}=${valStr}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}`;
 }
 
-async function ipKey(request, secret) {
+async function ipKey(request, secret, version) {
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   const day = new Date().toISOString().slice(0, 10);
   const hash = await hmacHex(secret, `ip:${day}:${ip}`);
-  return `q:${day}:${hash.slice(0, 24)}`;
+  return `q:${version}:${day}:${hash.slice(0, 24)}`;
 }
 
 async function getUsedCount(request, env, secret) {
-  const cookieCount = await readCookieCount(request, secret);
+  const version = getQuotaVersion(env);
+  const cookieCount = await readCookieCount(request, secret, version);
   if (!env.WISH_KV) return cookieCount;
-  const key = await ipKey(request, secret);
+  const key = await ipKey(request, secret, version);
   const kvRaw = await env.WISH_KV.get(key);
   const kvCount = kvRaw ? Number.parseInt(kvRaw, 10) || 0 : 0;
   return Math.max(cookieCount, kvCount);
 }
 
 async function saveUsedCount(request, env, secret, count) {
+  const version = getQuotaVersion(env);
   if (env.WISH_KV) {
-    const key = await ipKey(request, secret);
+    const key = await ipKey(request, secret, version);
     // Expire after 48 hours so free KV stays tidy
     await env.WISH_KV.put(key, String(count), { expirationTtl: 172800 });
   }
-  return makeQuotaCookie(count, secret, request);
+  return makeQuotaCookie(count, secret, version, request);
 }
 
 function isSameOrigin(request) {
