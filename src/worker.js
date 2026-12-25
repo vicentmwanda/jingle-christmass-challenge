@@ -1,5 +1,5 @@
 import { isUnsafe } from "./censor.js";
-import { BRIEF, SAFETY_SETTINGS, THINKING_LEVEL, exampleFor, validateToy } from "./prompt.js";
+import { BRIEF, SAFETY_SETTINGS, THINKING_LEVEL, validateToy } from "./prompt.js";
 
 const COOKIE_NAME = "jingle_q";
 const REFUSED_MSG = "Oops, I didn't get that, try again.";
@@ -197,7 +197,7 @@ async function handleWish(request, env) {
         "x-goog-api-key": env.GEMINI_API_KEY,
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: `${BRIEF}${exampleFor(wish)}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
+        systemInstruction: { parts: [{ text: `${BRIEF}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
         contents: [{ role: "user", parts: [{ text: wish }] }],
         safetySettings: SAFETY_SETTINGS,
         generationConfig,
