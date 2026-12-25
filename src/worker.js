@@ -173,8 +173,13 @@ async function handleWish(request, env) {
   }
 
   if (!apiRes.ok) {
+    let detail = "";
+    try {
+      const errJson = await apiRes.json();
+      detail = errJson?.error?.message ? `: ${String(errJson.error.message).slice(0, 140)}` : "";
+    } catch {}
     return json(
-      { error: `Gemini service error (${apiRes.status})`, remaining },
+      { error: `Gemini error (${apiRes.status})${detail}`, remaining },
       502
     );
   }

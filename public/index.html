@@ -885,18 +885,18 @@ async function reveal(w){
  const made=await req;
  if(made?.refused){mood="";pose(0,0);ask(made.message||REFUSED_MSG);return}
  if(made?.limitReached){mood="";pose(0,0);ask(made.message);q("gear").click();return}
+ if(made?.error){console.error("Wish error:",made.error);mood="";pose(0,0);ask(`Oops, Gemini couldn't make that (${made.error}).`);return}
  await tween(1.7,k=>pose(k,0));
  await tween(1,k=>pose(1,k));
  burst(wishBox.position.clone().setY(BH));
  await tween(1,()=>{});
- const ok=made&&!made.error;
- gift=ok?made.model:build(data.parts);gift.scale.setScalar(.92);gift.position.copy(wishBox.position).setY(.85);scene.add(gift);const a=gift.position.clone(),b=V(a.x,3.4,a.z);
+ gift=made.model;gift.scale.setScalar(.92);gift.position.copy(wishBox.position).setY(.85);scene.add(gift);const a=gift.position.clone(),b=V(a.x,3.4,a.z);
  await tween(2.8,k=>{gift.position.lerpVectors(a,b,k)});
  party=true;mood="";
  busy=true;const spot=b.clone(),dist=camera.aspect<1?6.4:5.2,z0=camera.zoom,H=heat.uniforms;
  const eye=spot.clone().add(V(0,.24,1).normalize().multiplyScalar(dist));
  tween(1.4,k=>H.w.value=k);
- await Promise.all([fly(eye,spot.clone().setY(spot.y-.3),2.4),tween(2.4,k=>{zoomed=H.f.value=k;camera.zoom=z0+(1-z0)*k;camera.updateProjectionMatrix()})]);say(made?.error?"The elves used a workshop favorite this time!":ok&&made.reason||"Shall we make another?");panel(`You got ${ok?made.name:data.name}!`,button("Play again",()=>ask()))}
+ await Promise.all([fly(eye,spot.clone().setY(spot.y-.3),2.4),tween(2.4,k=>{zoomed=H.f.value=k;camera.zoom=z0+(1-z0)*k;camera.updateProjectionMatrix()})]);say(made.reason||"Shall we make another?");panel(`You got ${made.name}!`,button("Play again",()=>ask()))}
 $("#start").onclick=()=>{$("#start").remove();ask()};
 let zoomed=0;
 santa.traverse(o=>o.layers.set(1));scene.traverse(o=>{if(o.isLight)o.layers.enable(1)});
