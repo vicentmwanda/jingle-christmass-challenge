@@ -7,7 +7,7 @@ directory = "./public"
 binding = "ASSETS"
 
 [vars]
-GEMINI_MODEL = "gemini-helium"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 # Set FREE_WISH_LIMIT and QUOTA_VERSION in Cloudflare Dashboard → Settings → Variables and Secrets
 # (defaults to FREE_WISH_LIMIT=5, QUOTA_VERSION=1 in src/worker.js; leaving them commented prevents deploys from overwriting them).
 # Change QUOTA_VERSION (e.g. "1" -> "2") anytime to instantly reset free wish limits for ALL users.
