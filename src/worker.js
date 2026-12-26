@@ -162,7 +162,7 @@ async function handleWish(request, env) {
   }
 
   const retry = body?.retry === true;
-  const promptMode = body?.promptMode === "fast" ? "fast" : "detailed";
+  const promptMode = body?.promptMode === "detailed" ? "detailed" : "fast";
   const cacheKey = `toy:${promptMode}:${maxParts}:${normWish(wish)}`;
   if (!retry) {
     let cached = toyCache.get(cacheKey);
@@ -303,6 +303,9 @@ export default {
     }
     if (url.pathname === "/api/quota") {
       return handleQuota(request, env);
+    }
+    if (url.pathname === "/debug" || url.pathname === "/debug/") {
+      return env.ASSETS.fetch(new Request(new URL("/", request.url), request));
     }
     return env.ASSETS.fetch(request);
   },
