@@ -822,7 +822,24 @@ function buildGeo(p){
     case "torus":return new THREE.TorusGeometry(a(0),a(1,.08,.005,1.5),16,48);
     case "torus_arc":return new THREE.TorusGeometry(a(0),a(1,.08,.005,1.5),16,40,a(2,Math.PI,.1,Math.PI*2));
     case "capsule":return new THREE.CapsuleGeometry(a(0),a(1),10,24);
-    case "lathe":if(pts.length<2)return null;return toCreasedNormals(new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(num(q[0],0,0,3),num(q[1],0,-4,4))),64),.7);
+    case "lathe":{
+      if(pts.length<2)return null;
+      const v2=[];
+      for(const q of pts){
+        const r=num(q[0],.002,.002,3),y=num(q[1],0,-4,4),prev=v2[v2.length-1];
+        if(!prev||Math.hypot(r-prev.x,y-prev.y)>1e-4)v2.push(new THREE.Vector2(r,y));
+      }
+      if(v2.length<2)return null;
+      const raw=new THREE.LatheGeometry(v2,64);
+      let geo=raw;
+      try{
+        const creased=toCreasedNormals(raw,.7),na=creased.attributes.normal;
+        let bad=false;
+        for(let i=0;i<na.count;i++){if(!Number.isFinite(na.getX(i))||!Number.isFinite(na.getY(i))||!Number.isFinite(na.getZ(i))){bad=true;break}}
+        if(!bad)geo=creased;else raw.computeVertexNormals();
+      }catch(e){raw.computeVertexNormals()}
+      return geo;
+    }
     case "cloth":return new THREE.PlaneGeometry(a(0,.6,.05,3),a(1,.8,.05,3),40,40);
     case "tube":if(pts.length<2)return null;return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q=>V(num(q[0],0),num(q[1],0),num(q[2],0)))),48,a(0,.08,.005,1),12);
     case "taper_tube":{
@@ -907,7 +924,7 @@ function build(parts){
       metal:raw.metal,
       rough:raw.rough
     };
-    const geo=buildGeo(p);if(!geo)continue;
+    const geo=buildGeo(p);if(!geo){console.warn("Skipped part (invalid geometry):",p.shape,raw);continue}
     const matId=p.mat||(num(p.metal,0,0,1)>.6?"gold":num(p.rough,.5,0,1)>.85?"plush":"plastic");
     const isCloth=p.shape==="cloth",pinMode=isCloth?(p.pin==="left"||p.pin==="none"?p.pin:"top"):"";
     const matObj=getToyMat(matId,p.color,p.glow,pinMode);

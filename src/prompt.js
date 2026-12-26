@@ -227,10 +227,8 @@ export function validateToy(raw, maxParts = 80) {
     }
     if (rawMx === true) out.mirrorX = true;
     if (shape === "cloth" && PINS.has(p.pin) && p.pin !== "top") out.pin = p.pin;
-    if (
-      (shape === "lathe" || shape === "tube" || shape === "taper_tube" || shape === "extrude") &&
-      Array.isArray(rawPts)
-    ) {
+    if (shape === "lathe" || shape === "tube" || shape === "taper_tube" || shape === "extrude") {
+      if (!Array.isArray(rawPts)) continue;
       const is3D = shape === "tube" || shape === "taper_tube";
       const minPts = shape === "extrude" ? 3 : 2;
       const pts = rawPts
@@ -238,7 +236,7 @@ export function validateToy(raw, maxParts = 80) {
         .filter((q) => Array.isArray(q) && q.length >= (is3D ? 3 : 2))
         .map((q) =>
           shape === "lathe"
-            ? [clamp(q[0], 0, 0, 3), clamp(q[1], 0, -4, 4)]
+            ? [clamp(q[0], 0.002, 0.002, 3), clamp(q[1], 0, -4, 4)]
             : shape === "extrude"
               ? [clamp(q[0], 0, -4, 4), clamp(q[1], 0, -4, 4)]
               : [clamp(q[0], 0), clamp(q[1], 0), clamp(q[2], 0)]
