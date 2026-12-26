@@ -1,5 +1,5 @@
 import { isUnsafe } from "./censor.js";
-import { BRIEF, SAFETY_SETTINGS, THINKING_LEVEL, validateToy } from "./prompt.js";
+import { SAFETY_SETTINGS, THINKING_LEVEL, getBrief, validateToy } from "./prompt.js";
 
 const COOKIE_NAME = "jingle_q";
 const REFUSED_MSG = "Oops, I didn't get that, try again.";
@@ -162,7 +162,8 @@ async function handleWish(request, env) {
   }
 
   const retry = body?.retry === true;
-  const cacheKey = `toy:${maxParts}:${normWish(wish)}`;
+  const promptMode = body?.promptMode === "fast" ? "fast" : "detailed";
+  const cacheKey = `toy:${promptMode}:${maxParts}:${normWish(wish)}`;
   if (!retry) {
     let cached = toyCache.get(cacheKey);
     if (!cached && env.WISH_KV) {
@@ -197,7 +198,7 @@ async function handleWish(request, env) {
         "x-goog-api-key": env.GEMINI_API_KEY,
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: `${BRIEF}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
+        systemInstruction: { parts: [{ text: `${getBrief(promptMode)}\nLIMIT: Return at most ${maxParts} parts in total.` }] },
         contents: [{ role: "user", parts: [{ text: wish }] }],
         safetySettings: SAFETY_SETTINGS,
         generationConfig,
