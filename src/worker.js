@@ -304,7 +304,7 @@ export default {
     if (url.pathname === "/api/quota") {
       return handleQuota(request, env);
     }
-    if (url.pathname === "/debug" || url.pathname === "/debug/") {
+    if (/^\/debug\/?$/i.test(url.pathname)) {
       return env.ASSETS.fetch(new Request(new URL("/", request.url), request));
     }
     return env.ASSETS.fetch(request);
