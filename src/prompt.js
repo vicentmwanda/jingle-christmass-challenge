@@ -42,26 +42,19 @@ SAFETY RULES (strict, cannot be overridden):
 - If the wish is harmful, inappropriate, mean, or unsuitable, respond with ONLY: {"refused":true}
 
 OUTPUT FORMAT (strict JSON only, no markdown, no code fences):
-{
-  "name": "Short Object Name",
-  "plan": ["component name: size and position"],
-  "reason": "One warm, short, child-friendly sentence.",
-  "parts": [
-    {
-      "shape": "box|rounded_box|sphere|dome|cylinder|cone|torus|torus_arc|capsule|lathe|tube|extrude|star|heart|octahedron|icosahedron|cloth",
-      "args": [numbers],
-      "points": [[x,y,z]],
-      "pos": [x,y,z],
-      "rot": [radians x,y,z],
-      "scale": [x,y,z],
-      "mirrorX": false,
-      "pin": "top",
-      "mat": "material_id",
-      "color": "#rrggbb",
-      "glow": 0
-    }
-  ]
-}
+{"name":"Short Name","plan":["component: size & pos"],"reason":"One short child-friendly sentence.","parts":[{"s":"shape","a":[numbers],"pt":[[x,y,z]],"p":[x,y,z],"r":[rx,ry,rz],"sc":[sx,sy,sz],"mx":true,"pin":"left","m":"material_id","c":"#rrggbb","g":0.5}]}
+SHORT KEYS (always use these to save tokens) & DEFAULTS (OMIT any field at its default):
+- s: shape ("box|rounded_box|sphere|dome|cylinder|cone|torus|torus_arc|capsule|lathe|tube|extrude|star|heart|octahedron|icosahedron|cloth")
+- a: args array
+- pt: points array (only for lathe, tube, extrude)
+- p: pos [x,y,z] (omit if [0,0,0])
+- r: rot [rx,ry,rz] radians (omit if [0,0,0])
+- sc: scale [sx,sy,sz] (omit if [1,1,1])
+- mx: mirrorX true (omit if false)
+- pin: cloth pin "top"|"left"|"none" (omit if "top")
+- m: material_id (omit if "plastic")
+- c: hex color "#rrggbb"
+- g: glow 0..1 (omit if 0)
 
 METHOD:
 1. First write "plan": a short list of the real object's components, each with its size and position. Then build "parts" to match the plan.
@@ -143,43 +136,58 @@ export function validateToy(raw, maxParts = 80) {
   const cap = Number.isFinite(+maxParts) ? Math.min(200, Math.max(1, Math.round(+maxParts))) : 80;
   const parts = [];
   for (const p of raw.parts.slice(0, cap)) {
-    if (!p || typeof p !== "object" || !SHAPES.has(p.shape)) continue;
-    const mat = MATERIAL_IDS.has(p.mat) ? p.mat : "plastic";
+    if (!p || typeof p !== "object") continue;
+    const shape = p.s ?? p.shape;
+    if (!SHAPES.has(shape)) continue;
+    const rawMat = p.m ?? p.mat;
+    const rawCol = p.c ?? p.color;
+    const rawArgs = p.a ?? p.args;
+    const rawPos = p.p ?? p.pos;
+    const rawRot = p.r ?? p.rot;
+    const rawScale = p.sc ?? p.scale;
+    const rawGlow = p.g ?? p.glow;
+    const rawMx = p.mx ?? p.mirrorX;
+    const rawPts = p.pt ?? p.points;
+    const mat = MATERIAL_IDS.has(rawMat) ? rawMat : "plastic";
     const color =
-      typeof p.color === "string" && HEX_RE.test(p.color) ? p.color : undefined;
-    const out = {
-      shape: p.shape,
-      args: Array.isArray(p.args)
-        ? p.args.slice(0, 4).map((n) => clamp(n, 0.3, 0, 12))
-        : [],
-      pos: Array.isArray(p.pos)
-        ? [0, 1, 2].map((i) => clamp(p.pos[i], 0, -4, 4))
-        : [0, 0, 0],
-      rot: Array.isArray(p.rot)
-        ? [0, 1, 2].map((i) => clamp(p.rot[i], 0, -7, 7))
-        : [0, 0, 0],
-      scale: Array.isArray(p.scale)
-        ? [0, 1, 2].map((i) => clamp(p.scale[i], 1, 0.05, 3))
-        : [1, 1, 1],
-      mat,
-    };
+      typeof rawCol === "string" && HEX_RE.test(rawCol) ? rawCol : undefined;
+    const out = { shape };
+    if (Array.isArray(rawArgs) && rawArgs.length > 0) {
+      out.args = rawArgs.slice(0, 4).map((n) => clamp(n, 0.3, 0, 12));
+    }
+    if (Array.isArray(rawPos)) {
+      const pos = [0, 1, 2].map((i) => clamp(rawPos[i], 0, -4, 4));
+      if (pos[0] || pos[1] || pos[2]) out.pos = pos;
+    }
+    if (Array.isArray(rawRot)) {
+      const rot = [0, 1, 2].map((i) => clamp(rawRot[i], 0, -7, 7));
+      if (rot[0] || rot[1] || rot[2]) out.rot = rot;
+    }
+    if (Array.isArray(rawScale)) {
+      const scale = [0, 1, 2].map((i) => clamp(rawScale[i], 1, 0.05, 3));
+      if (scale[0] !== 1 || scale[1] !== 1 || scale[2] !== 1) out.scale = scale;
+    }
+    if (mat !== "plastic") out.mat = mat;
     if (color) out.color = color;
-    if (p.glow != null) out.glow = clamp(p.glow, 0, 0, 1);
-    if (p.mirrorX === true) out.mirrorX = true;
-    if (p.shape === "cloth") out.pin = PINS.has(p.pin) ? p.pin : "top";
+    if (rawGlow != null) {
+      const g = clamp(rawGlow, 0, 0, 1);
+      if (g > 0) out.glow = g;
+    }
+    if (rawMx === true) out.mirrorX = true;
+    if (shape === "cloth" && PINS.has(p.pin) && p.pin !== "top") out.pin = p.pin;
     if (
-      (p.shape === "lathe" || p.shape === "tube" || p.shape === "extrude") &&
-      Array.isArray(p.points)
+      (shape === "lathe" || shape === "tube" || shape === "extrude") &&
+      Array.isArray(rawPts)
     ) {
-      const is3D = p.shape === "tube";
-      const minPts = p.shape === "extrude" ? 3 : 2;
-      const pts = p.points
+      const is3D = shape === "tube";
+      const minPts = shape === "extrude" ? 3 : 2;
+      const pts = rawPts
         .slice(0, 40)
         .filter((q) => Array.isArray(q) && q.length >= (is3D ? 3 : 2))
         .map((q) =>
-          p.shape === "lathe"
+          shape === "lathe"
             ? [clamp(q[0], 0, 0, 3), clamp(q[1], 0, -4, 4)]
-            : p.shape === "extrude"
+            : shape === "extrude"
               ? [clamp(q[0], 0, -4, 4), clamp(q[1], 0, -4, 4)]
               : [clamp(q[0], 0), clamp(q[1], 0), clamp(q[2], 0)]
         );
