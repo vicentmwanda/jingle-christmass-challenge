@@ -1,6 +1,6 @@
-# Santa’s Workshop — 3D Christmas Wish Experience
+# Santa’s Workshop : 3D Christmas Wish Experience
 
-An interactive 3D Christmas workshop starring **Jingle**, where visitors type a holiday wish and watch a custom 3D toy rise out of the golden gift box with realistic PBR materials — hosted free on **Cloudflare Workers** and powered by the **Gemini API**.
+An interactive 3D Christmas workshop starring **Jingle**, where visitors type a holiday wish and watch a custom 3D toy rise out of the golden gift box with realistic PBR materials  hosted free on **Cloudflare Workers** and powered by the **Gemini API**.
 
 ## Live Demo
 - `https://santas-workshop.mvapps.workers.dev`
